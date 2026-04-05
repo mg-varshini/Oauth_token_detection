@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OAuth Security Monitor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="brand" href="/dashboard">
+    <span class="brand-icon">🛡</span>
+    <span>OAuth Security Monitor</span>
+  </a>
+  <div class="nav-links">
+    <a href="/dashboard" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+      <span>⬛</span> Dashboard
+    </a>
+    <a href="/alerts" class="nav-link {% if request.endpoint == 'alerts_page' %}active{% endif %}">
+      <span>🚨</span> Alerts
+    </a>
+    <a href="/activity" class="nav-link {% if request.endpoint == 'activity_page' %}active{% endif %}">
+      <span>📋</span> Activity
+    </a>
+  </div>
+  <div class="nav-status">
+    <span class="status-dot"></span>
+    <span class="status-text">Live</span>
+  </div>
+</nav>
+
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+
+</body>
+</html>

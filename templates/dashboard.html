@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OAuth Security Monitor – Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; }
+
+    /* ── Navbar ── */
+    nav {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      height: 56px;
+      gap: 4px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand { font-size: 15px; font-weight: 700; color: #58a6ff; text-decoration: none; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+    .nav-link { color: #8b949e; text-decoration: none; font-size: 13px; padding: 6px 14px; border-radius: 6px; transition: all .2s; display: flex; align-items: center; gap: 6px; }
+    .nav-link:hover { background: #21262d; color: #c9d1d9; }
+    .nav-link.active { background: #21262d; color: #58a6ff; }
+    .live-dot { width: 8px; height: 8px; background: #3fb950; border-radius: 50%; animation: pulse 2s infinite; margin-left: 16px; }
+    .live-text { font-size: 12px; color: #3fb950; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── Layout ── */
+    .page { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Page sections (tabs) ── */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Page header ── */
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+    .page-header h1 { font-size: 22px; font-weight: 700; color: #e6edf3; }
+    .page-header p  { font-size: 13px; color: #8b949e; margin-top: 4px; }
+    .refresh-info { font-size: 12px; color: #8b949e; display: flex; align-items: center; gap: 6px; }
+
+    /* ── Stat cards ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+    .stat-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stat-card .stat-label { font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: .5px; }
+    .stat-card .stat-value { font-size: 36px; font-weight: 700; color: #e6edf3; line-height: 1; }
+    .stat-card .stat-icon  { font-size: 20px; margin-bottom: 4px; }
+    .stat-card.blue  .stat-value { color: #58a6ff; }
+    .stat-card.red   .stat-value { color: #f85149; }
+    .stat-card.green .stat-value { color: #3fb950; }
+    .stat-card.orange .stat-value { color: #d29922; }
+
+    /* ── Panel ── */
+    .panel {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-header h2 { font-size: 14px; font-weight: 600; color: #e6edf3; display: flex; align-items: center; gap: 8px; }
+    .panel-header a  { font-size: 13px; color: #58a6ff; text-decoration: none; cursor: pointer; }
+    .panel-header a:hover { text-decoration: underline; }
+    .count-badge { background: #21262d; border: 1px solid #30363d; border-radius: 20px; padding: 2px 10px; font-size: 12px; color: #8b949e; }
+
+    /* ── Table ── */
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: #0d1117;
+      padding: 10px 16px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    tbody tr { border-top: 1px solid #21262d; transition: background .15s; }
+    tbody tr:hover { background: #1c2128; }
+    tbody td { padding: 12px 16px; font-size: 13px; }
+
+    /* ── Severity badges ── */
+    .sev {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .sev-High   { background: rgba(248,81,73,.15);  color: #f85149; border: 1px solid rgba(248,81,73,.3); }
+    .sev-Medium { background: rgba(210,153,34,.15); color: #d29922; border: 1px solid rgba(210,153,34,.3); }
+    .sev-Low    { background: rgba(63,185,80,.15);  color: #3fb950; border: 1px solid rgba(63,185,80,.3); }
+
+    /* ── Method badges ── */
+    .method { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; font-family: monospace; }
+    .m-GET    { background: rgba(63,185,80,.15);  color: #3fb950; }
+    .m-POST   { background: rgba(88,166,255,.15); color: #58a6ff; }
+    .m-DELETE { background: rgba(248,81,73,.15);  color: #f85149; }
+    .m-PUT    { background: rgba(210,153,34,.15); color: #d29922; }
+
+    /* ── Alert type icons ── */
+    .type-cell { display: flex; align-items: center; gap: 6px; }
+
+    /* ── Empty state ── */
+    .empty { padding: 48px; text-align: center; color: #8b949e; font-size: 14px; }
+    .empty .empty-icon { font-size: 32px; margin-bottom: 12px; }
+
+    /* ── Token short ── */
+    .token-short { font-family: monospace; font-size: 12px; color: #8b949e; }
+    .ip-addr     { font-family: monospace; font-size: 12px; color: #79c0ff; }
+
+    /* ── Two column layout ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+    /* ── Alert row highlight ── */
+    tr.row-High   td:first-child { border-left: 3px solid #f85149; }
+    tr.row-Medium td:first-child { border-left: 3px solid #d29922; }
+    tr.row-Low    td:first-child { border-left: 3px solid #3fb950; }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ── -->
+<nav>
+  <a class="brand" href="#">🛡 OAuth Security Monitor</a>
+  <a class="nav-link active" id="nav-dashboard" href="#" onclick="showTab('dashboard')">📊 Dashboard</a>
+  <a class="nav-link" id="nav-alerts"    href="#" onclick="showTab('alerts')">🚨 Alert History</a>
+  <a class="nav-link" id="nav-activity"  href="#" onclick="showTab('activity')">📋 Token Activity</a>
+  <a class="nav-link" href="http://localhost:5000" target="_blank">🔐 User App ↗</a>
+  <div class="live-dot"></div>
+  <span class="live-text">Live</span>
+</nav>
+
+<div class="page">
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- TAB 1: DASHBOARD                                          -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="tab-content active" id="tab-dashboard">
+
+    <div class="page-header">
+      <div>
+        <h1>Security Dashboard</h1>
+        <p>Real-time OAuth token abuse detection and monitoring</p>
+      </div>
+      <div class="refresh-info">
+        🔄 Auto-refresh every 5s &nbsp;|&nbsp; Last updated: <span id="last-updated">—</span>
+      </div>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <div class="stat-icon">🔑</div>
+        <div class="stat-label">Total Tokens</div>
+        <div class="stat-value" id="s-tokens">0</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">📡</div>
+        <div class="stat-label">Total Requests</div>
+        <div class="stat-value" id="s-requests">0</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon">🚨</div>
+        <div class="stat-label">Suspicious Alerts</div>
+        <div class="stat-value" id="s-alerts">0</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">👥</div>
+        <div class="stat-label">Active Users</div>
+        <div class="stat-value" id="s-users">0</div>
+      </div>
+    </div>
+
+    <!-- Two column: Recent Alerts + Recent Activity -->
+    <div class="two-col">
+
+      <!-- Recent Alerts (last 5) -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2>🚨 Recent Alerts</h2>
+          <a onclick="showTab('alerts')">View all →</a>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>User</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="recent-alerts-body">
+            <tr><td colspan="5" class="empty"><div class="empty-icon">✅</div>No alerts yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Recent Activity (last 5) -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2>📋 Recent Activity</h2>
+          <a onclick="showTab('activity')">View all →</a>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Endpoint</th>
+              <th>Method</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="recent-activity-body">
+            <tr><td colspan="4" class="empty"><div class="empty-icon">📭</div>No activity yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- Full Recent Alerts Table -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>🔍 All Recent Alerts <span class="count-badge" id="alert-count">0</span></h2>
+        <a onclick="showTab('alerts')">Full history →</a>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Alert ID</th>
+            <th>User</th>
+            <th>Type</th>
+            <th>Endpoint</th>
+            <th>Severity</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="alerts-body">
+          <tr><td colspan="6" class="empty"><div class="empty-icon">✅</div>No alerts detected. System is clean.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- TAB 2: ALERT HISTORY                                      -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-alerts">
+
+    <div class="page-header">
+      <div>
+        <h1>🚨 Alert History</h1>
+        <p>Complete history of all security alerts generated by the detection engine</p>
+      </div>
+      <span class="count-badge" id="history-count">0 alerts</span>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>All Alerts</h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Alert ID</th>
+            <th>User</th>
+            <th>Alert Type</th>
+            <th>Description</th>
+            <th>Endpoint</th>
+            <th>Severity</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="history-body">
+          <tr><td colspan="7" class="empty"><div class="empty-icon">✅</div>No alerts in history.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- TAB 3: TOKEN ACTIVITY                                     -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-activity">
+
+    <div class="page-header">
+      <div>
+        <h1>📋 Token Activity</h1>
+        <p>Complete log of all API requests made using tokens</p>
+      </div>
+      <span class="count-badge" id="activity-count">0 requests</span>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>All Token Activity</h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>User</th>
+            <th>IP Address</th>
+            <th>Method</th>
+            <th>Endpoint</th>
+            <th>Device</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="activity-body">
+          <tr><td colspan="7" class="empty"><div class="empty-icon">📭</div>No activity recorded yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  // ── Tab switching ──────────────────────────────────────────────
+  function showTab(name) {
+    ['dashboard','alerts','activity'].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+      document.getElementById(`nav-${t}`).classList.toggle('active', t === name);
+    });
+  }
+
+  // ── Severity badge ─────────────────────────────────────────────
+  function sevBadge(s) {
+    return `<span class="sev sev-${s}">${s === 'High' ? '🔴' : s === 'Medium' ? '🟠' : '🟡'} ${s}</span>`;
+  }
+
+  // ── Method badge ───────────────────────────────────────────────
+  function methodBadge(m) {
+    return `<span class="method m-${m}">${m}</span>`;
+  }
+
+  // ── Alert type icon ────────────────────────────────────────────
+  function typeIcon(t) {
+    if (t.includes('IP'))         return '🌐';
+    if (t.includes('Scope'))      return '🔐';
+    if (t.includes('Abuse'))      return '⚡';
+    if (t.includes('Unauthorized'))return '🚫';
+    if (t.includes('Anomaly'))    return '🤖';
+    if (t.includes('Suspicious')) return '⚠️';
+    return '🚨';
+  }
+
+  // ── Update statistics ──────────────────────────────────────────
+  function updateStats() {
+    fetch('/api/statistics')
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('s-tokens').textContent   = d.total_tokens;
+        document.getElementById('s-requests').textContent = d.total_requests;
+        document.getElementById('s-alerts').textContent   = d.suspicious_alerts;
+        document.getElementById('s-users').textContent    = d.active_tokens;
+        document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+      });
+  }
+
+  // ── Update dashboard alerts ────────────────────────────────────
+  function updateDashboardAlerts() {
+    fetch('/api/alerts')
+      .then(r => r.json())
+      .then(alerts => {
+        const all = Array.isArray(alerts) ? alerts : (alerts.alerts || []);
+        document.getElementById('alert-count').textContent = all.length;
+
+        // Recent 5 (small table)
+        const recent5 = [...all].reverse().slice(0, 5);
+        const rb = document.getElementById('recent-alerts-body');
+        if (recent5.length === 0) {
+          rb.innerHTML = `<tr><td colspan="5" class="empty"><div class="empty-icon">✅</div>No alerts yet</td></tr>`;
+        } else {
+          rb.innerHTML = recent5.map(a => `
+            <tr class="row-${a.severity}">
+              <td><strong>${a.alert_id}</strong></td>
+              <td>${a.user}</td>
+              <td><span class="type-cell">${typeIcon(a.type||a.detection_type)} ${a.type||a.detection_type}</span></td>
+              <td>${sevBadge(a.severity)}</td>
+              <td style="color:#8b949e;font-size:12px">${(a.timestamp||'').split(' ')[1]||a.timestamp}</td>
+            </tr>`).join('');
+        }
+
+        // Full alerts table (last 10)
+        const last10 = [...all].reverse().slice(0, 10);
+        const ab = document.getElementById('alerts-body');
+        if (last10.length === 0) {
+          ab.innerHTML = `<tr><td colspan="6" class="empty"><div class="empty-icon">✅</div>No alerts detected. System is clean.</td></tr>`;
+        } else {
+          ab.innerHTML = last10.map(a => `
+            <tr class="row-${a.severity}">
+              <td><strong>${a.alert_id}</strong></td>
+              <td>${a.user}</td>
+              <td><span class="type-cell">${typeIcon(a.type||a.detection_type)} ${a.type||a.detection_type}</span></td>
+              <td style="color:#8b949e">${a.endpoint}</td>
+              <td>${sevBadge(a.severity)}</td>
+              <td style="color:#8b949e;font-size:12px">${a.timestamp}</td>
+            </tr>`).join('');
+        }
+
+        // History tab (all alerts)
+        document.getElementById('history-count').textContent = `${all.length} alerts`;
+        const hb = document.getElementById('history-body');
+        if (all.length === 0) {
+          hb.innerHTML = `<tr><td colspan="7" class="empty"><div class="empty-icon">✅</div>No alerts in history.</td></tr>`;
+        } else {
+          hb.innerHTML = [...all].reverse().map(a => `
+            <tr class="row-${a.severity}">
+              <td><strong>${a.alert_id}</strong></td>
+              <td>${a.user}</td>
+              <td><span class="type-cell">${typeIcon(a.type||a.detection_type)} ${a.type||a.detection_type}</span></td>
+              <td style="color:#8b949e;font-size:12px">${a.description||'—'}</td>
+              <td style="color:#8b949e">${a.endpoint}</td>
+              <td>${sevBadge(a.severity)}</td>
+              <td style="color:#8b949e;font-size:12px">${a.timestamp}</td>
+            </tr>`).join('');
+        }
+      });
+  }
+
+  // ── Update activity ────────────────────────────────────────────
+  function updateActivity() {
+    fetch('/api/activity')
+      .then(r => r.json())
+      .then(logs => {
+        const all = Array.isArray(logs) ? logs : [];
+
+        // Recent 5 (small table on dashboard)
+        const recent5 = [...all].reverse().slice(0, 5);
+        const rab = document.getElementById('recent-activity-body');
+        if (recent5.length === 0) {
+          rab.innerHTML = `<tr><td colspan="4" class="empty"><div class="empty-icon">📭</div>No activity yet</td></tr>`;
+        } else {
+          rab.innerHTML = recent5.map(l => `
+            <tr>
+              <td><strong>${l.user}</strong></td>
+              <td style="color:#8b949e;font-size:12px">${l.endpoint}</td>
+              <td>${methodBadge(l.method)}</td>
+              <td style="color:#8b949e;font-size:12px">${(l.timestamp||'').split(' ')[1]||l.timestamp}</td>
+            </tr>`).join('');
+        }
+
+        // Activity tab (all)
+        document.getElementById('activity-count').textContent = `${all.length} requests`;
+        const ab = document.getElementById('activity-body');
+        if (all.length === 0) {
+          ab.innerHTML = `<tr><td colspan="7" class="empty"><div class="empty-icon">📭</div>No activity recorded yet.</td></tr>`;
+        } else {
+          ab.innerHTML = [...all].reverse().map((l, i) => `
+            <tr>
+              <td style="color:#8b949e">${all.length - i}</td>
+              <td><strong>${l.user}</strong></td>
+              <td><span class="ip-addr">${l.ip}</span></td>
+              <td>${methodBadge(l.method)}</td>
+              <td style="color:#8b949e">${l.endpoint}</td>
+              <td style="color:#8b949e;font-size:12px">${(l.user_agent||'').substring(0,30)}...</td>
+              <td style="color:#8b949e;font-size:12px">${l.timestamp}</td>
+            </tr>`).join('');
+        }
+      });
+  }
+
+  // ── Main update ────────────────────────────────────────────────
+  function updateAll() {
+    updateStats();
+    updateDashboardAlerts();
+    updateActivity();
+  }
+
+  updateAll();
+  setInterval(updateAll, 5000);
+</script>
+</body>
+</html>

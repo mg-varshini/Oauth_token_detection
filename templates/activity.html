@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Token Activity</h1>
+      <p class="page-sub">Complete log of all API requests and token usage</p>
+    </div>
+    <button class="btn-refresh" onclick="location.reload()">↺ Refresh</button>
+  </div>
+
+  <!-- Summary bar -->
+  <div class="summary-bar">
+    <div class="summary-stat">
+      <span class="summary-num">{{ activities | length }}</span>
+      <span class="summary-lbl">Total Requests</span>
+    </div>
+    <div class="summary-stat">
+      <span class="summary-num green">{{ activities | selectattr('method', 'equalto', 'GET') | list | length }}</span>
+      <span class="summary-lbl">GET</span>
+    </div>
+    <div class="summary-stat">
+      <span class="summary-num blue">{{ activities | selectattr('method', 'equalto', 'POST') | list | length }}</span>
+      <span class="summary-lbl">POST</span>
+    </div>
+    <div class="summary-stat">
+      <span class="summary-num red">{{ activities | selectattr('method', 'equalto', 'DELETE') | list | length }}</span>
+      <span class="summary-lbl">DELETE</span>
+    </div>
+    <div class="filter-row">
+      <select id="f-user" class="filter-sel" onchange="applyFilters()">
+        <option value="">All Users</option>
+        {% for user in users %}
+        <option value="{{ user }}">{{ user }}</option>
+        {% endfor %}
+      </select>
+      <select id="f-method" class="filter-sel" onchange="applyFilters()">
+        <option value="">All Methods</option>
+        <option value="GET">GET</option>
+        <option value="POST">POST</option>
+        <option value="PUT">PUT</option>
+        <option value="DELETE">DELETE</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="panel no-pad">
+    {% if activities %}
+    <table class="data-table" id="activity-table">
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>User</th>
+          <th>Endpoint</th>
+          <th>IP Address</th>
+          <th>User Agent</th>
+          <th>Timestamp</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in activities | reverse %}
+        <tr class="trow" data-user="{{ entry.user }}" data-method="{{ entry.method }}">
+          <td><span class="method-badge method-{{ entry.method | lower }}">{{ entry.method }}</span></td>
+          <td><span class="user-chip">{{ entry.user }}</span></td>
+          <td><code class="endpoint-code">{{ entry.endpoint }}</code></td>
+          <td class="mono-sm">{{ entry.ip }}</td>
+          <td class="ua-cell">{{ entry.user_agent or 'N/A' }}</td>
+          <td class="ts-cell">{{ entry.timestamp }}</td>
+          <td>
+            <button class="icon-btn" onclick="showModal(this)" title="Details"
+              data-user="{{ entry.user }}"
+              data-role="{{ entry.role }}"
+              data-method="{{ entry.method }}"
+              data-endpoint="{{ entry.endpoint }}"
+              data-ip="{{ entry.ip }}"
+              data-ua="{{ entry.user_agent or 'N/A' }}"
+              data-token="{{ entry.token[:16] }}..."
+              data-status="{{ entry.status }}"
+              data-ts="{{ entry.timestamp }}">
+              ⋯
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state tall">
+      <div class="empty-icon">📊</div>
+      <h3>No Activity</h3>
+      <p>Token usage will appear here as users access the system</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div id="modal" class="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h2>Request Details</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+function applyFilters() {
+  const user   = document.getElementById('f-user').value;
+  const method = document.getElementById('f-method').value;
+  document.querySelectorAll('#activity-table .trow').forEach(row => {
+    const matchUser   = !user   || row.dataset.user === user;
+    const matchMethod = !method || row.dataset.method === method;
+    row.style.display = (matchUser && matchMethod) ? '' : 'none';
+  });
+}
+
+function showModal(btn) {
+  const d = btn.dataset;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="detail-grid">
+      <div class="detail-row"><span class="dl">User</span><span class="dv">${d.user}</span></div>
+      <div class="detail-row"><span class="dl">Role</span><span class="dv">${d.role}</span></div>
+      <div class="detail-row"><span class="dl">Method</span><span class="dv"><span class="method-badge method-${d.method.toLowerCase()}">${d.method}</span></span></div>
+      <div class="detail-row"><span class="dl">Status</span><span class="dv">${d.status}</span></div>
+      <div class="detail-row full"><span class="dl">Endpoint</span><span class="dv mono">${d.endpoint}</span></div>
+      <div class="detail-row"><span class="dl">IP Address</span><span class="dv mono">${d.ip}</span></div>
+      <div class="detail-row full"><span class="dl">Token</span><span class="dv mono">${d.token}</span></div>
+      <div class="detail-row full"><span class="dl">User Agent</span><span class="dv">${d.ua}</span></div>
+      <div class="detail-row full"><span class="dl">Timestamp</span><span class="dv">${d.ts}</span></div>
+    </div>`;
+  document.getElementById('modal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+}
+</script>
+{% endblock %}

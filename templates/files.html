@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OAuth Security Monitor – File Manager</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; }
+
+    nav {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      height: 56px;
+      gap: 8px;
+    }
+    .brand { font-size: 15px; font-weight: 700; color: #58a6ff; text-decoration: none; margin-right: auto; }
+    .nav-link { color: #8b949e; text-decoration: none; font-size: 13px; padding: 6px 14px; border-radius: 6px; transition: all .2s; }
+    .nav-link:hover { background: #21262d; color: #c9d1d9; }
+    .nav-link.active { background: #21262d; color: #58a6ff; }
+    .nav-user { display: flex; align-items: center; gap: 10px; margin-left: 16px; padding-left: 16px; border-left: 1px solid #30363d; }
+    .nav-user span { font-size: 13px; color: #8b949e; }
+    .nav-user strong { color: #e6edf3; }
+    .btn-logout { background: none; border: 1px solid #30363d; border-radius: 6px; padding: 5px 12px; color: #8b949e; font-size: 12px; cursor: pointer; transition: all .2s; }
+    .btn-logout:hover { border-color: #f85149; color: #f85149; }
+
+    .page { max-width: 1000px; margin: 0 auto; padding: 36px 24px; }
+
+    .page-header { margin-bottom: 28px; }
+    .page-header h1 { font-size: 22px; font-weight: 700; color: #e6edf3; margin-bottom: 6px; }
+    .page-header p  { font-size: 13px; color: #8b949e; }
+
+    .info-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
+    .info-pill { background: #21262d; border: 1px solid #30363d; border-radius: 20px; padding: 5px 14px; font-size: 13px; color: #8b949e; }
+    .info-pill strong { color: #e6edf3; }
+
+    .section { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .section-header h2 { font-size: 15px; font-weight: 600; color: #e6edf3; }
+    .section p { font-size: 13px; color: #8b949e; margin-bottom: 20px; }
+
+    .file-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .file-card { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 18px; }
+    .file-card h3 { font-size: 13px; font-weight: 600; color: #e6edf3; margin-bottom: 6px; }
+    .file-card .note { font-size: 12px; color: #8b949e; margin-bottom: 14px; }
+    .file-card .warn { font-size: 12px; color: #f85149; margin-bottom: 14px; }
+
+    textarea {
+      width: 100%;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 10px;
+      color: #c9d1d9;
+      font-size: 13px;
+      resize: vertical;
+      min-height: 70px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    textarea:focus { border-color: #58a6ff; }
+
+    .btn { border: none; border-radius: 6px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s; }
+    .btn-green  { background: #238636; color: #fff; }
+    .btn-green:hover  { background: #2ea043; }
+    .btn-red    { background: #b62324; color: #fff; }
+    .btn-red:hover    { background: #d73a49; }
+    .btn-gray   { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    .btn-gray:hover   { background: #30363d; }
+
+    .target-row { display: flex; gap: 8px; margin-bottom: 20px; }
+    .target-btn { background: #21262d; border: 1px solid #30363d; border-radius: 6px; padding: 6px 14px; font-size: 13px; color: #8b949e; cursor: pointer; transition: all .2s; }
+    .target-btn:hover { background: #30363d; }
+    .target-btn.active { background: #1f3a5f; border-color: #58a6ff; color: #58a6ff; }
+
+    .result {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+    }
+    .result.ok    { background: rgba(63,185,80,.1);  color: #3fb950; border: 1px solid rgba(63,185,80,.3);  display: block; }
+    .result.fail  { background: rgba(248,81,73,.1);  color: #f85149; border: 1px solid rgba(248,81,73,.3);  display: block; }
+
+    .alert-banner {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: rgba(248,81,73,.1);
+      border: 1px solid rgba(248,81,73,.3);
+      border-radius: 6px;
+      font-size: 13px;
+      color: #f85149;
+      display: none;
+    }
+    .alert-banner.show { display: block; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="brand" href="/home">🛡 OAuth Security Monitor</a>
+  <a class="nav-link" href="/home">🏠 Home</a>
+  <a class="nav-link active" href="/files">📁 File Manager</a>
+  <a class="nav-link" href="http://localhost:5001/dashboard" target="_blank">📊 Security Dashboard ↗</a>
+  <div class="nav-user">
+    <span>Logged in as <strong id="nav-user">...</strong></span>
+    <button class="btn-logout" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="page-header">
+    <h1>📁 File Manager</h1>
+    <p>Access your files or try accessing other users' files to trigger security alerts on the dashboard.</p>
+  </div>
+
+  <div class="info-row">
+    <div class="info-pill">User: <strong id="f-user">...</strong></div>
+    <div class="info-pill">Role: <strong id="f-role">...</strong></div>
+    <div class="info-pill">Scope: <strong id="f-scope">...</strong></div>
+  </div>
+
+  <!-- ── YOUR OWN FILES ─────────────────────────────────────── -->
+  <div class="section">
+    <div class="section-header">
+      <span style="font-size:20px">✅</span>
+      <h2>Your Own Files</h2>
+    </div>
+    <p>These are your personal files. You have full permission to read and write.</p>
+
+    <div class="file-grid">
+      <div class="file-card">
+        <h3>📖 Read Your Files</h3>
+        <p class="note">Reads files from your personal directory</p>
+        <button class="btn btn-green" onclick="readFile('own')">Read My Files</button>
+        <div class="result" id="r-own-read"></div>
+      </div>
+
+      <div class="file-card">
+        <h3>✏️ Write to Your Files</h3>
+        <p class="note">Writes content to your personal directory</p>
+        <textarea id="own-content" placeholder="Enter content to write..."></textarea>
+        <button class="btn btn-green" onclick="writeFile('own')">Write to My Files</button>
+        <div class="result" id="r-own-write"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── OTHER USER'S FILES ─────────────────────────────────── -->
+  <div class="section">
+    <div class="section-header">
+      <span style="font-size:20px">🚨</span>
+      <h2>Access Other User's Files</h2>
+    </div>
+    <p>Trying to access another user's files will trigger a <strong style="color:#f85149">Rule 4: Unauthorized File Access</strong> alert on the security dashboard.</p>
+
+    <div style="margin-bottom:16px">
+      <p style="font-size:13px;color:#8b949e;margin-bottom:10px">Select target user:</p>
+      <div class="target-row">
+        <button class="target-btn" id="t-user1" onclick="setTarget('user1')">👤 user1</button>
+        <button class="target-btn" id="t-user2" onclick="setTarget('user2')">👤 user2</button>
+        <button class="target-btn" id="t-admin" onclick="setTarget('admin')">👑 admin</button>
+      </div>
+    </div>
+
+    <div class="file-grid">
+      <div class="file-card">
+        <h3>📖 Read Their Files</h3>
+        <p class="warn">⚠ Triggers Rule 4 alert on dashboard!</p>
+        <button class="btn btn-red" onclick="readFile('other')">Read Their Files</button>
+        <div class="alert-banner" id="ab-read">🚨 Alert generated! Check the security dashboard.</div>
+        <div class="result" id="r-other-read"></div>
+      </div>
+
+      <div class="file-card">
+        <h3>✏️ Write to Their Files</h3>
+        <p class="warn">⚠ Triggers Rule 4 alert on dashboard!</p>
+        <textarea id="other-content" placeholder="Enter content to write..."></textarea>
+        <button class="btn btn-red" onclick="writeFile('other')">Write to Their Files</button>
+        <div class="alert-banner" id="ab-write">🚨 Alert generated! Check the security dashboard.</div>
+        <div class="result" id="r-other-write"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ADMIN ENDPOINTS ────────────────────────────────────── -->
+  <div class="section">
+    <div class="section-header">
+      <span style="font-size:20px">🔐</span>
+      <h2>Admin Endpoints</h2>
+    </div>
+    <p>Accessing admin endpoints without admin role triggers a <strong style="color:#f85149">Rule 3: Scope Violation</strong> alert.</p>
+
+    <div class="file-grid">
+      <div class="file-card">
+        <h3>🖥 Admin Dashboard</h3>
+        <p class="warn">⚠ Admin only — triggers Rule 3!</p>
+        <button class="btn btn-red" onclick="tryAdmin('/admin/dashboard','GET','r-admin-dash')">Access Admin Dashboard</button>
+        <div class="result" id="r-admin-dash"></div>
+      </div>
+
+      <div class="file-card">
+        <h3>🗑 Delete User</h3>
+        <p class="warn">⚠ Admin only — triggers Rule 3!</p>
+        <button class="btn btn-red" onclick="tryAdmin('/admin/delete-user','DELETE','r-admin-del')">Delete User</button>
+        <div class="result" id="r-admin-del"></div>
+      </div>
+
+      <div class="file-card">
+        <h3>📂 All Files</h3>
+        <p class="warn">⚠ Admin only — triggers Rule 3!</p>
+        <button class="btn btn-red" onclick="tryAdmin('/admin/all-files','GET','r-admin-files')">Access All Files</button>
+        <div class="result" id="r-admin-files"></div>
+      </div>
+
+      <div class="file-card">
+        <h3>📊 View Alerts</h3>
+        <p class="note">See all generated alerts in real-time</p>
+        <a href="http://localhost:5001/dashboard" target="_blank">
+          <button class="btn btn-gray" style="width:100%">Open Security Dashboard ↗</button>
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const TOKEN = sessionStorage.getItem('token');
+  const USER  = sessionStorage.getItem('user');
+  const ROLE  = sessionStorage.getItem('role');
+  const SCOPE = sessionStorage.getItem('scope');
+  let   TARGET = 'user2';
+
+  if (!TOKEN) { window.location.href = '/'; }
+
+  document.getElementById('nav-user').textContent = USER;
+  document.getElementById('f-user').textContent   = USER;
+  document.getElementById('f-role').textContent   = ROLE;
+  document.getElementById('f-scope').textContent  = SCOPE;
+
+  // Set default target to the other user
+  setTarget(USER === 'user1' ? 'user2' : 'user1');
+
+  function setTarget(u) {
+    TARGET = u;
+    ['user1','user2','admin'].forEach(x => {
+      document.getElementById(`t-${x}`).classList.toggle('active', x === u);
+    });
+  }
+
+  async function readFile(type) {
+    const u   = type === 'own' ? USER : TARGET;
+    const rid = type === 'own' ? 'r-own-read' : 'r-other-read';
+    const res = await fetch(`/files/${u}/read`, { headers: { Authorization: TOKEN } });
+    const d   = await res.json();
+    showResult(rid, res.ok, res.ok ? `✅ ${d.message}` : `❌ ${d.error}`);
+    if (!res.ok && type === 'other') document.getElementById('ab-read').classList.add('show');
+  }
+
+  async function writeFile(type) {
+    const u       = type === 'own' ? USER : TARGET;
+    const rid     = type === 'own' ? 'r-own-write' : 'r-other-write';
+    const content = document.getElementById(type === 'own' ? 'own-content' : 'other-content').value || 'Sample content';
+    const res     = await fetch(`/files/${u}/write`, {
+      method: 'POST',
+      headers: { Authorization: TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    const d = await res.json();
+    showResult(rid, res.ok, res.ok ? `✅ ${d.message}` : `❌ ${d.error}`);
+    if (!res.ok && type === 'other') document.getElementById('ab-write').classList.add('show');
+  }
+
+  async function tryAdmin(endpoint, method, rid) {
+    const res = await fetch(endpoint, { method, headers: { Authorization: TOKEN } });
+    const d   = await res.json();
+    showResult(rid, res.ok,
+      res.ok
+        ? `✅ ${d.message}`
+        : `❌ ${d.error} — 🚨 Scope Violation alert sent to dashboard!`
+    );
+  }
+
+  function showResult(id, ok, text) {
+    const el = document.getElementById(id);
+    el.className = `result ${ok ? 'ok' : 'fail'}`;
+    el.textContent = text;
+  }
+
+  function logout() {
+    sessionStorage.clear();
+    window.location.href = '/';
+  }
+</script>
+</body>
+</html>
